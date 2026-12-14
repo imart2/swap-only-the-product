@@ -37,9 +37,17 @@ def main():
     assert "amber glass 30ml serum dropper bottle" in ENTRY
     assert "seamless white sweep" in ENTRY
     assert "85mm lens at f/8" in ENTRY
+    # Write atomically, then read back and verify the exact bytes landed,
+    # so a truncated or re-encoded entry can never pass silently.
     os.makedirs("/output", exist_ok=True)
-    with open("/output/entry.txt", "w", encoding="utf-8") as fh:
+    tmp_path = "/output/entry.txt.tmp"
+    with open(tmp_path, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(ENTRY)
+    os.replace(tmp_path, "/output/entry.txt")
+    with open("/output/entry.txt", encoding="utf-8") as fh:
+        written = fh.read()
+    if written != ENTRY:
+        raise SystemExit("entry.txt readback mismatch")
 
 
 if __name__ == "__main__":
