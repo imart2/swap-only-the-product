@@ -1,8 +1,10 @@
 """The Product Photo Prompt Formula.
 
 Writes one reusable fill-in prompt formula plus one filled example
-(762 characters, 105 words) to /output/entry.txt. Deterministic,
-standard library only.
+(762 characters, 105 words) to /output/entry.txt.
+
+Deterministic and standard-library only: the same ENTRY is written
+on every run, with no timestamps, randomness, or external inputs.
 """
 
 import os
@@ -23,22 +25,37 @@ ENTRY = (
 
 
 def main():
-    # Gate: UTF-8 text of 1-780 characters; task cap: under 120 words.
+    # Length gates: 1-780 characters and under 120 words.
     assert 1 <= len(ENTRY) <= 780
     assert len(ENTRY.split()) < 120
-    # Every photographic decision is a labelled slot with a locked default,
-    # so whoever fills it in swaps only the product and guesses nothing.
+
+    # The entry is a single line: no embedded newline or carriage
+    # return may split the formula from its filled example.
+    assert "\n" not in ENTRY and "\r" not in ENTRY
+
+    # The filled example must be fully resolved: after the
+    # "Example:" marker no bracketed placeholder may remain, or a
+    # reader copying it would ship an unfilled slot.
+    example = ENTRY.split("Example:", 1)[1]
+    assert "[" not in example and "]" not in example
+
+    # Every photographic decision is a labelled slot with a locked
+    # default, so filling in the formula means swapping only the
+    # product and guessing nothing else.
     for slot in ("[PRODUCT:", "[BACKGROUND:", "[LIGHTING:", "[ANGLE:",
                  "[LENS:", "[STYLE:"):
         assert slot in ENTRY, slot
     assert ENTRY.startswith("Swap only [PRODUCT]; other slots locked.")
-    # The filled example resolves every slot on one specific small product,
-    # mirroring the template sentence so the one-swap reuse is visible.
+
+    # The filled example resolves every slot for one specific small
+    # product, mirroring the template sentence so the one-swap reuse
+    # is visible at a glance.
     assert "amber glass 30ml serum dropper bottle" in ENTRY
     assert "seamless white sweep" in ENTRY
     assert "85mm lens at f/8" in ENTRY
-    # Write atomically, then read back and verify the exact bytes landed,
-    # so a truncated or re-encoded entry can never pass silently.
+
+    # Write atomically, then read back and verify the exact text
+    # landed, so a truncated or re-encoded entry cannot pass silently.
     os.makedirs("/output", exist_ok=True)
     tmp_path = "/output/entry.txt.tmp"
     with open(tmp_path, "w", encoding="utf-8", newline="\n") as fh:
